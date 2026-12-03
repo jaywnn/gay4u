@@ -649,3 +649,52 @@ export function getRandomColor() {
 }
 
 export default botConfig;
+
+const { Client, GatewayIntentBits } = require('discord.js');
+const { joinVoiceChannel, VoiceConnectionStatus, entersState } = require('@discordjs/voice');
+
+// Replace these with your actual details
+const TOKEN = 'YOUR_BOT_TOKEN_HERE';
+const GUILD_ID = 'YOUR_SERVER_ID_HERE';
+const VOICE_CHANNEL_ID = '123456789012345678'; // Right-click "⋮ #1" -> Copy Channel ID
+
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildVoiceStates,
+    ],
+});
+
+function connectToVC() {
+    const guild = client.guilds.cache.get(GUILD_ID);
+    if (!guild) return console.log('Server not found!');
+
+    const connection = joinVoiceChannel({
+        channelId: VOICE_CHANNEL_ID,
+        guildId: guild.id,
+        adapterCreator: guild.voiceAdapterCreator,
+        selfDeaf: true, // Deafens the bot to save bandwidth
+    });
+
+    // Automatically reconnect if disconnected
+    connection.on(VoiceConnectionStatus.Disconnected, async () => {
+        try {
+            await Promise.race([
+                entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
+                entersState(connection, VoiceConnectionStatus.Connecting, 5_000),
+            ]);
+        } catch (error) {
+            connection.destroy();
+            setTimeout(connectToVC, 5_000); // Wait 5 seconds and rejoin
+        }
+    });
+
+    console.log('Connected to ⋮ #1!');
+}
+
+client.once('ready', () => {
+    console.log(`Logged in as ${client.user.tag}`);
+    connectToVC();
+});
+
+client.login(TOKEN);
